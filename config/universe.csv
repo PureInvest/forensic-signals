@@ -1,0 +1,65 @@
+ticker,cik,name,group,event_year,event
+KHC,1637459,Kraft Heinz,case,2019,"Otpis 15 mlrd USD, SEC istraga i ispravak izvještaja"
+UAA,1336917,Under Armour,case,2019,"SEC istraga priznavanja prihoda 2015-2016"
+MDXG,1376339,MiMedx,case,2018,"Prevara s prihodima, ispravak izvještaja"
+BHC,885590,Valeant / Bausch Health,case,2015,"Afera Philidor, slom dionice"
+GE,40545,General Electric,case,2018,"Otpis u osiguranju, SEC nagodba"
+SMCI,1375365,Super Micro Computer,case,2024,"Ostavka revizora EY, kašnjenje izvještaja"
+TUP,1008654,Tupperware,case,2023,"Upozorenje o neograničenom poslovanju, stečaj 2024"
+BBBY,886158,Bed Bath & Beyond,case,2023,"Stečaj"
+RAD,84129,Rite Aid,case,2023,"Stečaj"
+BIG,768835,Big Lots,case,2024,"Stečaj"
+PRTY,1592058,Party City,case,2023,"Stečaj"
+WE,1813756,WeWork,case,2023,"Stečaj"
+CGI,865941,Celadon Group,case,2017,"Računovodstvena prevara, stečaj 2019"
+AAPL,320193,Apple,control,,
+MSFT,789019,Microsoft,control,,
+KO,21344,Coca-Cola,control,,
+PG,80424,Procter & Gamble,control,,
+JNJ,200406,Johnson & Johnson,control,,
+WMT,104169,Walmart,control,,
+COST,909832,Costco,control,,
+HD,354950,Home Depot,control,,
+MCD,63908,McDonald's,control,,
+CAT,18230,Caterpillar,control,,
+DE,315189,Deere,control,,
+HON,773840,Honeywell,control,,
+MMM,66740,3M,control,,
+UNP,100885,Union Pacific,control,,
+LMT,936468,Lockheed Martin,control,,
+ORCL,1341439,Oracle,control,,
+ADBE,796343,Adobe,control,,
+CSCO,858877,Cisco,control,,
+TXN,97476,Texas Instruments,control,,
+NVDA,1045810,NVIDIA,control,,
+AMZN,1018724,Amazon,control,,
+GOOGL,1652044,Alphabet,control,,
+META,1326801,Meta Platforms,control,,
+TSLA,1318605,Tesla,control,,
+ABBV,1551152,AbbVie,control,,
+PFE,78003,Pfizer,control,,
+MRK,310158,Merck,control,,
+LLY,59478,Eli Lilly,control,,
+CVX,93410,Chevron,control,,
+T,732717,AT&T,control,,
+VZ,732712,Verizon,control,,
+DIS,1744489,Walt Disney,control,,
+CMCSA,1166691,Comcast,control,,
+TGT,27419,Target,control,,
+LOW,60667,Lowe's,control,,
+SBUX,829224,Starbucks,control,,
+ADP,8670,ADP,control,,
+IBM,51143,IBM,control,,
+QCOM,804328,Qualcomm,control,,
+AMGN,318154,Amgen,control,,
+GILD,882095,Gilead,control,,
+F,37996,Ford,control,,
+GM,1467858,General Motors,control,,
+NFLX,1065280,Netflix,control,,
+CRM,1108524,Salesforce,control,,
+PEP,77476,PepsiCo,control,,
+NKE,320187,Nike,control,,
+INTC,50863,Intel,control,,
+BA,12927,Boeing,control,,
+CVNA,1690820,Carvana,control,,
+PLUG,1093691,Plug Power,control,,
