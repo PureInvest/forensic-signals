@@ -10,7 +10,9 @@ import json
 import os
 from datetime import datetime, timezone
 
-MODEL_VERSION = "0.1"
+# 0.1: 2026-12-21 (SAD) i 2026-12-23 (SAD, UK, FR, NL; od 23.12. uključen signal kašnjenja izvještaja).
+# Povećati broj pri svakoj promjeni pravila ocjenjivanja.
+MODEL_VERSION = "0.2"
 
 
 def _hash(entry: dict) -> str:

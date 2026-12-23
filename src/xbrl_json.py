@@ -8,6 +8,14 @@ TAGS = {
                     "ifrs-full:TradeReceivables", "ifrs-full:TradeAndOtherReceivables"],
     "inventory": ["ifrs-full:Inventories"],
     "current_assets": ["ifrs-full:CurrentAssets"],
+    "current_assets_ex_hfs": [
+        "ifrs-full:CurrentAssetsOtherThanAssetsOrDisposalGroupsClassifiedAsHeldForSaleOrAsHeldForDistributionToOwners"],
+    "assets_hfs": ["ifrs-full:NoncurrentAssetsOrDisposalGroupsClassifiedAsHeldForSale",
+                   "ifrs-full:NoncurrentAssetsOrDisposalGroupsClassifiedAsHeldForSaleOrAsHeldForDistributionToOwners"],
+    "current_liabilities_ex_hfs": [
+        "ifrs-full:CurrentLiabilitiesOtherThanLiabilitiesIncludedInDisposalGroupsClassifiedAsHeldForSale"],
+    "liabilities_hfs": ["ifrs-full:LiabilitiesIncludedInDisposalGroupsClassifiedAsHeldForSale"],
+    "equity_and_liabilities": ["ifrs-full:EquityAndLiabilities"],
     "ppe": ["ifrs-full:PropertyPlantAndEquipment"],
     "assets": ["ifrs-full:Assets"],
     "noncurrent_assets": ["ifrs-full:NoncurrentAssets"],
@@ -87,6 +95,29 @@ def row_for_year(doc: dict, year_end: date) -> dict:
                 row[field] = found[t][0]
                 row["currency"] = row["currency"] or found[t][1]
                 break
+    # Companies often use their own extension concepts. Fill the most important gaps
+    # from IFRS subtotals, then from extension names that clearly say what they are.
+    if row.get("current_assets") is None and row.get("current_assets_ex_hfs") is not None:
+        row["current_assets"] = row["current_assets_ex_hfs"] + (row.get("assets_hfs") or 0)
+    if row.get("current_assets") is None and row.get("assets") is not None and row.get("noncurrent_assets") is not None:
+        row["current_assets"] = row["assets"] - row["noncurrent_assets"]
+    if row.get("current_liabilities") is None and row.get("current_liabilities_ex_hfs") is not None:
+        row["current_liabilities"] = row["current_liabilities_ex_hfs"] + (row.get("liabilities_hfs") or 0)
+    if row.get("liabilities") is None and row.get("equity_and_liabilities") is not None:
+        eq_total = found.get("ifrs-full:Equity", (None,))[0]
+        if eq_total is not None:
+            row["liabilities"] = row["equity_and_liabilities"] - eq_total
+    if row.get("current_liabilities") is None and row.get("liabilities") is not None \
+            and row.get("noncurrent_liabilities") is not None:
+        row["current_liabilities"] = row["liabilities"] - row["noncurrent_liabilities"]
+    for field, pattern in (("receivables", "tradereceivable"), ("receivables", "tradeandotherreceivable"),
+                           ("retained_earnings", "retainedearnings")):
+        if row.get(field) is None:
+            for concept, (val, _, is_duration) in found.items():
+                local = concept.split(":")[-1].lower()
+                if pattern in local and not is_duration and "noncurrent" not in local:
+                    row[field] = val
+                    break
     for k in POSITIVE_COSTS:
         if row.get(k) is not None:
             row[k] = abs(row[k])

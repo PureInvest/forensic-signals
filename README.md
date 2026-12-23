@@ -1,4 +1,4 @@
-# Prototip 0.1: sustav ranog upozorenja na računovodstvene rizike (SAD)
+# Sustav ranog upozorenja na računovodstvene rizike (SAD, UK, Francuska, Nizozemska)
 
 Sustav čita godišnje izvještaje (10-K) američkih kompanija iz SEC EDGAR-a, računa forenzičke
 pokazatelje i svakoj kompaniji-godini daje ocjenu rizika od 0 do 100 s objašnjenjem na hrvatskom.
@@ -15,10 +15,26 @@ pokazatelje i svakoj kompaniji-godini daje ocjenu rizika od 0 do 100 s objašnje
    bilo kojeg starog signala razbija lanac, pa dnevnik služi kao provjerljiva referenca.
 6. `run.py` pokreće sve, testira na povijesnim slučajevima i piše izvještaj u `izvjestaji/`.
 
+## Izvori podataka
+
+| Tržište | Izvor | Modul |
+| --- | --- | --- |
+| SAD | SEC EDGAR (data.sec.gov), 10-K od 2009. | `src/sec_fetch.py`, `src/annual.py` |
+| UK | FCA National Storage Mechanism, označeni izvještaji od 2021. | `src/fca.py` |
+| Francuska | AMF info-financiere.gouv.fr, ESEF paketi od 2021. | `src/amf.py` |
+| Nizozemska | AFM registar financijskog izvještavanja, ESEF paketi od 2021. | `src/afm.py` |
+| Njemačka | Nema besplatnog strojnog izvora; čeka ESAP (srpanj 2027.) | - |
+
+`src/xbrl_json.py` i `src/ixbrl.py` pretvaraju IFRS izvještaje (xBRL-JSON ili iXBRL) u ista polja kao za SAD,
+pa `metrics.py` i `score.py` rade jednako za sva tržišta.
+
 ## Pokretanje
 
-    pip install pandas numpy requests
-    python3 run.py
+    pip install pandas numpy requests lxml
+    python3 run.py              # SAD
+    python3 run_region.py uk    # Ujedinjeno Kraljevstvo
+    python3 run_region.py fr    # Francuska
+    python3 run_region.py nl    # Nizozemska
 
 Popis kompanija je u `config/universe.csv` (skupine `case` = povijesni slučajevi, `control` = kontrolna skupina).
 
@@ -35,4 +51,8 @@ Popis kompanija je u `config/universe.csv` (skupine `case` = povijesni slučajev
 - Banke i osiguravatelji nisu pokriveni (drugačiji izvještaji).
 - Altman Z'' daje lažne uzbune kod velikih kompanija s velikim otkupom dionica.
 - Akvizicije iskrivljuju pokazatelje; sustav ih označava napomenom.
-- UK i EU (filings.xbrl.org, IFRS) dolaze u sljedećoj verziji.
+- UK i EU imaju povijest tek od 2021., pa su testovi tamo kratki.
+- Neke kompanije koriste vlastite oznake (proširenja taksonomije); sustav popunjava praznine iz IFRS međuzbrojeva,
+  ali dio pokazatelja ponekad nedostaje.
+- Službeni izvještaji ponekad sadrže pogrešno označene brojke (npr. Engie 2025, operativni novčani tok);
+  signal tada treba ručno provjeriti.
