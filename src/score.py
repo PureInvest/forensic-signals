@@ -20,7 +20,7 @@ RULES = [
     (20, lambda m: m["altman_z2"] is not None and m["altman_z2"] < 1.1 and m["loss_and_cfo_negative"],
      "Altman Z'' {altman_z2:.2f} je u zoni financijskog stresa (ispod 1,1), uz gubitak"),
     (10, lambda m: m["altman_z2"] is not None and m["altman_z2"] < 1.1 and not m["loss_and_cfo_negative"],
-     "Altman Z'' {altman_z2:.2f} je ispod 1,1 (kod velikih kompanija s otkupom dionica to može biti lažna uzbuna)"),
+     "Altman Z'' {altman_z2:.2f} je ispod 1,1 (provjeriti: kod kompanija s velikim otkupom dionica često je lažna uzbuna)"),
     (4, lambda m: m["altman_z2"] is not None and 1.1 <= m["altman_z2"] < 2.6,
      "Altman Z'' {altman_z2:.2f} je u sivoj zoni (1,1 do 2,6)"),
     (15, lambda m: m["loss_and_cfo_negative"],
@@ -29,6 +29,8 @@ RULES = [
      "Dani naplate potraživanja porasli su {dso_change:.0%} u godinu dana"),
     (5, lambda m: m["dio_change"] is not None and m["dio_change"] > 0.20,
      "Dani vezivanja zaliha porasli su {dio_change:.0%} u godinu dana"),
+    (15, lambda m: m["days_to_publish"] is not None and m["days_to_publish"] > 130,
+     "Godišnji izvještaj objavljen tek {days_to_publish} dana nakon kraja godine (kašnjenje)"),
     (5, lambda m: m["sales_growth"] is not None and m["sales_growth"] > 1.5,
      "Prihodi narasli {sales_growth:.1f} puta: brzi rast povećava pritisak na brojke"),
 ]

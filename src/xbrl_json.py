@@ -1,0 +1,104 @@
+"""Turn an xBRL-JSON report (ESEF / UKSEF, IFRS) into the annual fields used by metrics.py."""
+from datetime import date, timedelta
+
+TAGS = {
+    "revenue": ["ifrs-full:Revenue", "ifrs-full:RevenueFromContractsWithCustomers"],
+    "cogs": ["ifrs-full:CostOfSales"],
+    "receivables": ["ifrs-full:TradeAndOtherCurrentReceivables", "ifrs-full:CurrentTradeReceivables",
+                    "ifrs-full:TradeReceivables", "ifrs-full:TradeAndOtherReceivables"],
+    "inventory": ["ifrs-full:Inventories"],
+    "current_assets": ["ifrs-full:CurrentAssets"],
+    "ppe": ["ifrs-full:PropertyPlantAndEquipment"],
+    "assets": ["ifrs-full:Assets"],
+    "noncurrent_assets": ["ifrs-full:NoncurrentAssets"],
+    "noncurrent_liabilities": ["ifrs-full:NoncurrentLiabilities"],
+    "depreciation": ["ifrs-full:DepreciationAndAmortisationExpense", "ifrs-full:DepreciationExpense",
+                     "ifrs-full:AdjustmentsForDepreciationAndAmortisationExpense",
+                     "ifrs-full:AdjustmentsForDepreciationExpense"],
+    "sga": ["ifrs-full:SellingGeneralAndAdministrativeExpense"],
+    "admin": ["ifrs-full:AdministrativeExpense"],
+    "distribution": ["ifrs-full:DistributionCosts", "ifrs-full:SellingExpense"],
+    "current_liabilities": ["ifrs-full:CurrentLiabilities"],
+    "long_term_debt": ["ifrs-full:NoncurrentBorrowings", "ifrs-full:LongtermBorrowings",
+                       "ifrs-full:NoncurrentPortionOfNoncurrentBorrowings"],
+    "liabilities": ["ifrs-full:Liabilities"],
+    "equity": ["ifrs-full:EquityAttributableToOwnersOfParent", "ifrs-full:Equity"],
+    "net_income": ["ifrs-full:ProfitLossAttributableToOwnersOfParent", "ifrs-full:ProfitLoss"],
+    "income_cont_ops": ["ifrs-full:ProfitLossFromContinuingOperations"],
+    "cfo": ["ifrs-full:CashFlowsFromUsedInOperatingActivities"],
+    "retained_earnings": ["ifrs-full:RetainedEarnings"],
+    "ebit": ["ifrs-full:ProfitLossFromOperatingActivities"],
+    "acquisitions": ["ifrs-full:CashFlowsUsedInObtainingControlOfSubsidiariesOrOtherBusinessesClassifiedAsInvestingActivities"],
+}
+DURATION = {"revenue", "cogs", "depreciation", "sga", "admin", "distribution", "net_income",
+            "income_cont_ops", "cfo", "ebit", "acquisitions"}
+POSITIVE_COSTS = ("cogs", "sga", "admin", "distribution", "depreciation", "acquisitions")
+ALLOWED_DIMS = {"concept", "entity", "period", "unit", "language"}
+
+
+def _end(s: str) -> date:
+    d = date.fromisoformat(s[:10])
+    # xBRL-JSON writes the end of a day as midnight at the start of the next day.
+    return d - timedelta(days=1) if s[11:19] == "00:00:00" else d
+
+
+def plain_facts(doc: dict):
+    """Yield (concept, start, end, value, currency) for facts without breakdown dimensions."""
+    for fact in doc.get("facts", {}).values():
+        dims = fact.get("dimensions", {})
+        if set(dims) - ALLOWED_DIMS:
+            continue
+        unit = dims.get("unit", "")
+        if not unit.startswith("iso4217:"):
+            continue
+        try:
+            val = float(fact["value"])
+        except (TypeError, ValueError, KeyError):
+            continue
+        p = dims.get("period", "")
+        if "/" in p:
+            a, b = p.split("/")
+            start, end = date.fromisoformat(a[:10]), _end(b)
+        else:
+            start, end = None, _end(p)
+        yield dims.get("concept"), start, end, val, unit.split(":")[1]
+
+
+def fiscal_year_ends(doc: dict) -> list[date]:
+    ends = set()
+    for concept, start, end, _, _ in plain_facts(doc):
+        if concept in ("ifrs-full:ProfitLoss", "ifrs-full:Revenue") and start and 340 <= (end - start).days <= 390:
+            ends.add(end)
+    return sorted(ends)
+
+
+def row_for_year(doc: dict, year_end: date) -> dict:
+    found = {}
+    for concept, start, end, val, cur in plain_facts(doc):
+        if abs((end - year_end).days) > 3:
+            continue
+        if start is not None and not 340 <= (end - start).days <= 390:
+            continue
+        found.setdefault(concept, (val, cur, start is not None))
+    row = {"fiscal_year_end": year_end.isoformat(), "currency": None}
+    for field, tags in TAGS.items():
+        for t in tags:
+            if t in found and found[t][2] == (field in DURATION):
+                row[field] = found[t][0]
+                row["currency"] = row["currency"] or found[t][1]
+                break
+    for k in POSITIVE_COSTS:
+        if row.get(k) is not None:
+            row[k] = abs(row[k])
+    if row.get("sga") is None and (row.get("admin") is not None or row.get("distribution") is not None):
+        row["sga"] = (row.get("admin") or 0) + (row.get("distribution") or 0)
+    if row.get("assets") is None and row.get("current_assets") is not None and row.get("noncurrent_assets") is not None:
+        row["assets"] = row["current_assets"] + row["noncurrent_assets"]
+    if row.get("liabilities") is None and row.get("current_liabilities") is not None \
+            and row.get("noncurrent_liabilities") is not None:
+        row["liabilities"] = row["current_liabilities"] + row["noncurrent_liabilities"]
+    if row.get("liabilities") is None and row.get("assets") is not None and row.get("equity") is not None:
+        row["liabilities"] = row["assets"] - row["equity"]
+    if row.get("income_cont_ops") is None:
+        row["income_cont_ops"] = row.get("net_income")
+    return row

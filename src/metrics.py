@@ -113,4 +113,11 @@ def compute(cur: dict, prev: dict) -> dict:
     acq = _div(cur.get("acquisitions"), prev.get("assets"))
     out["acquisition_share"] = acq
     out["big_acquisition"] = bool(acq is not None and acq > 0.10)
+    # Days from fiscal year end to publication of the annual report.
+    try:
+        from datetime import date
+        out["days_to_publish"] = (date.fromisoformat(cur["available_from"][:10])
+                                  - date.fromisoformat(cur["fiscal_year_end"][:10])).days
+    except (KeyError, TypeError, ValueError):
+        out["days_to_publish"] = None
     return out
