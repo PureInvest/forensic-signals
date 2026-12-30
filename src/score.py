@@ -55,6 +55,11 @@ RULES = [
      "Visok neto dug ({net_debt_to_ebitda:.1f}x EBITDA)"),
     (10, lambda m: m["liquidity_gap"],
      "Kratkoročni dug veći je od gotovine i operativnog novčanog toka (rizik refinanciranja)"),
+    (10, lambda m: m["market_value_change"] is not None and m["market_value_change"] < -0.5,
+     "Tržišna vrijednost dionica pala je {market_value_change:.0%} u godinu dana"),
+    # Public float leaves out insiders' shares, so the bar is set high (debt above twice the float).
+    (10, lambda m: m["debt_to_market_value"] is not None and m["debt_to_market_value"] > 2,
+     "Dug je {debt_to_market_value:.1f} puta veći od tržišne vrijednosti dionica"),
     (5, lambda m: m["sales_growth"] is not None and m["sales_growth"] > 1.5,
      "Prihodi narasli {sales_growth:.1f} puta: brzi rast povećava pritisak na brojke"),
 ]

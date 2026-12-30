@@ -129,6 +129,10 @@ def compute(cur: dict, prev: dict) -> dict:
         out["net_debt_to_ebitda"] = None
     std = cur.get("short_term_debt")
     out["liquidity_gap"] = bool(std and cash is not None and std > cash + max(cfo or 0, 0) and std > 0.05 * (cur.get("assets") or 0))
+    # Market signals (only where a market value is known; for now the SEC public float).
+    mv, pmv = cur.get("market_value"), prev.get("market_value")
+    out["market_value_change"] = _div(mv - pmv, pmv) if mv is not None and pmv else None
+    out["debt_to_market_value"] = _div(debt, mv) if has_debt_data and mv else None
     prev_debt = (prev.get("long_term_debt") or 0) + (prev.get("short_term_debt") or 0)
     out["debt_growth"] = _div(debt - prev_debt, prev_debt) if prev_debt else None
     # Days from fiscal year end to publication of the annual report.

@@ -106,5 +106,20 @@ def annual_table(facts: dict) -> list[dict]:
         if row.get("ebit") is None and row.get("pretax") is not None and row.get("interest_expense") is not None:
             row["ebit"] = row["pretax"] + row["interest_expense"]
         rows.append(row)
+    # Market value: the 10-K cover page states the public float (market value of shares held by
+    # non-insiders) at the end of the second fiscal quarter. It is point-in-time and exists for
+    # companies that later went bankrupt, which free price feeds usually drop.
+    floats = [f for f in facts.get("facts", {}).get("dei", {}).get("EntityPublicFloat", {})
+              .get("units", {}).get("USD", []) if str(f.get("form", "")).startswith("10-K")]
+    for row in rows:
+        if not row["available_from"]:
+            continue
+        fy_end = _d(row["fiscal_year_end"])
+        cands = [f for f in floats if 0 <= (fy_end - _d(f["end"])).days <= 300
+                 and f["filed"] >= row["available_from"]]
+        if cands:
+            best = min(cands, key=lambda f: f["filed"])
+            row["market_value"] = best["val"]
+            row["market_value_date"] = best["end"]
     # Drop stub ends that are not a real fiscal year (comparatives only, no filing date).
     return [r for r in rows if r["available_from"]]
