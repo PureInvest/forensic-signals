@@ -36,10 +36,19 @@ TAGS = {
             "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"],
     "retained_earnings": ["RetainedEarningsAccumulatedDeficit"],
     "ebit": ["OperatingIncomeLoss"],
+    "pretax": ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+               "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+               "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic"],
     "acquisitions": ["PaymentsToAcquireBusinessesNetOfCashAcquired", "PaymentsToAcquireBusinessesGross"],
+    "interest_expense": ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt",
+                         "InterestAndDebtExpense", "InterestExpenseNet"],
+    "cash": ["CashAndCashEquivalentsAtCarryingValue",
+             "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "Cash"],
+    "short_term_debt": ["DebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent", "LongTermDebtCurrent",
+                        "ShortTermBorrowings", "CommercialPaper"],
 }
 DURATION = {"revenue", "cogs", "depreciation", "sga", "net_income", "income_cont_ops", "cfo", "ebit",
-            "acquisitions"}
+            "acquisitions", "interest_expense", "pretax"}
 
 
 def _d(s):
@@ -93,6 +102,9 @@ def annual_table(facts: dict) -> list[dict]:
             row["liabilities"] = row["assets"] - row["equity"]
         if row.get("income_cont_ops") is None:
             row["income_cont_ops"] = row.get("net_income")
+        # Some filers (e.g. Rite Aid) report no operating income line: rebuild EBIT from pre-tax income.
+        if row.get("ebit") is None and row.get("pretax") is not None and row.get("interest_expense") is not None:
+            row["ebit"] = row["pretax"] + row["interest_expense"]
         rows.append(row)
     # Drop stub ends that are not a real fiscal year (comparatives only, no filing date).
     return [r for r in rows if r["available_from"]]

@@ -36,11 +36,19 @@ TAGS = {
     "cfo": ["ifrs-full:CashFlowsFromUsedInOperatingActivities"],
     "retained_earnings": ["ifrs-full:RetainedEarnings"],
     "ebit": ["ifrs-full:ProfitLossFromOperatingActivities"],
+    "pretax": ["ifrs-full:ProfitLossBeforeTax"],
     "acquisitions": ["ifrs-full:CashFlowsUsedInObtainingControlOfSubsidiariesOrOtherBusinessesClassifiedAsInvestingActivities"],
+    "interest_expense": ["ifrs-full:InterestExpense", "ifrs-full:FinanceCosts",
+                         "ifrs-full:InterestExpenseOnBorrowings", "ifrs-full:InterestPaidClassifiedAsOperatingActivities",
+                         "ifrs-full:InterestPaidClassifiedAsFinancingActivities"],
+    "cash": ["ifrs-full:CashAndCashEquivalents"],
+    "short_term_debt": ["ifrs-full:CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings",
+                        "ifrs-full:ShorttermBorrowings", "ifrs-full:CurrentBorrowings",
+                        "ifrs-full:CurrentPortionOfLongtermBorrowings"],
 }
 DURATION = {"revenue", "cogs", "depreciation", "sga", "admin", "distribution", "net_income",
-            "income_cont_ops", "cfo", "ebit", "acquisitions"}
-POSITIVE_COSTS = ("cogs", "sga", "admin", "distribution", "depreciation", "acquisitions")
+            "income_cont_ops", "cfo", "ebit", "acquisitions", "interest_expense", "pretax"}
+POSITIVE_COSTS = ("cogs", "sga", "admin", "distribution", "depreciation", "acquisitions", "interest_expense")
 ALLOWED_DIMS = {"concept", "entity", "period", "unit", "language"}
 
 
@@ -78,6 +86,24 @@ def fiscal_year_ends(doc: dict) -> list[date]:
         if concept in ("ifrs-full:ProfitLoss", "ifrs-full:Revenue") and start and 340 <= (end - start).days <= 390:
             ends.add(end)
     return sorted(ends)
+
+
+def _fill_by_name(row: dict, found: dict, field: str, duration: bool, patterns: tuple, exclude: tuple) -> None:
+    """Fill a missing field from an extension concept whose name says what it is.
+
+    Patterns are tried in order; within one pattern the shortest concept name wins,
+    because longer names are usually a segment or a sub-part (e.g. "AtacadoLongtermBorrowings")."""
+    if row.get(field) is not None:
+        return
+    for pattern in patterns:
+        hits = []
+        for concept, (val, _, is_duration) in found.items():
+            local = concept.split(":")[-1].lower()
+            if is_duration == duration and pattern in local and not any(x in local for x in exclude):
+                hits.append((len(local), concept, val))
+        if hits:
+            row[field] = min(hits)[2]
+            return
 
 
 def row_for_year(doc: dict, year_end: date) -> dict:
@@ -118,9 +144,25 @@ def row_for_year(doc: dict, year_end: date) -> dict:
                 if pattern in local and not is_duration and "noncurrent" not in local:
                     row[field] = val
                     break
+    # Debt and interest: French issuers usually tag "cost of net debt" and their borrowings
+    # with their own concepts, so fall back to names that clearly mean the same thing.
+    _fill_by_name(row, found, "interest_expense", True,
+                  ("costofnetfinancialdebt", "netcostoffinancialdebt", "costofnetdebt", "costgainofnetdebt",
+                   "financecost", "financialexpense", "interestexpense"),
+                  ("lease", "adjust", "other", "income", "paid", "capitalised", "capitalized"))
+    _fill_by_name(row, found, "short_term_debt", False,
+                  ("currentborrowing", "currentinterestbearing", "currentfinancialdebt", "shorttermborrowing",
+                   "shorttermdebt", "currentdebt"),
+                  ("noncurrent", "lease", "derivative", "other", "proceeds", "repayment", "change"))
+    _fill_by_name(row, found, "long_term_debt", False,
+                  ("noncurrentborrowing", "noncurrentinterestbearing", "noncurrentfinancialdebt",
+                   "longtermborrowing", "longtermdebt", "noncurrentdebt"),
+                  ("lease", "derivative", "other", "proceeds", "repayment", "change", "current portion"))
     for k in POSITIVE_COSTS:
         if row.get(k) is not None:
             row[k] = abs(row[k])
+    if row.get("ebit") is None and row.get("pretax") is not None and row.get("interest_expense") is not None:
+        row["ebit"] = row["pretax"] + row["interest_expense"]
     if row.get("sga") is None and (row.get("admin") is not None or row.get("distribution") is not None):
         row["sga"] = (row.get("admin") or 0) + (row.get("distribution") or 0)
     if row.get("assets") is None and row.get("current_assets") is not None and row.get("noncurrent_assets") is not None:

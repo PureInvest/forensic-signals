@@ -14,6 +14,9 @@ sys.path.insert(0, os.path.join(HERE, "src"))
 from pipeline import build  # noqa: E402
 import signal_log  # noqa: E402
 
+# Signals go into the permanent log only with --log, so test runs leave it untouched.
+WRITE_LOG = "--log" in sys.argv
+
 THRESHOLD = 40
 MANIPULATION = {"KHC", "UAA", "MDXG", "BHC", "GE", "SMCI", "CGI"}
 
@@ -35,7 +38,7 @@ def main():
     df = pd.DataFrame(build(os.path.join(HERE, "config", "universe.csv")))
     df["avail_year"] = df.available_from.str[:4].astype(int)
     today = date.today().isoformat()
-    df.to_csv(os.path.join(HERE, "izvjestaji", f"{today}_sve_ocjene.csv"), index=False)
+    df.to_csv(os.path.join(HERE, "izvjestaji", f"{today}_us_sve_ocjene.csv"), index=False)
 
     best, ctl_rate = backtest(df)
     # Current signals: the latest year of every company whose report came out in the last 15 months.
@@ -43,13 +46,13 @@ def main():
     cutoff = (pd.Timestamp(today) - pd.DateOffset(months=15)).date().isoformat()
     current = latest[latest.available_from >= cutoff].sort_values("risk_score", ascending=False)
     log_path = os.path.join(HERE, "signali", "dnevnik_signala.jsonl")
-    head = signal_log.append(log_path, [
-        {k: r[k] for k in ("ticker", "name", "fiscal_year_end", "available_from", "risk_score", "reasons")}
-        for _, r in current.iterrows()
-    ])
+    entries = [{"market": "US", **{k: r[k] for k in ("ticker", "name", "fiscal_year_end", "available_from",
+                                                      "risk_score", "reasons")}}
+               for _, r in current.iterrows()]
+    head = signal_log.append(log_path, entries) if WRITE_LOG else signal_log.last_hash(log_path)
     assert signal_log.verify(log_path)
 
-    lines = [f"# Prototip 0.1: prvi izvještaj ({today})", "",
+    lines = [f"# Prototip {signal_log.MODEL_VERSION}: SAD ({today})", "",
              "## Test na povijesnim slučajevima", "",
              f"Za svaki slučaj gledamo najvišu ocjenu iz izvještaja objavljenih u 3 godine prije događaja. Prag za upozorenje je {THRESHOLD}.", "",
              "| Kompanija | Događaj | Najviša ocjena prije događaja | Izvještaj objavljen | Upozorenje | Glavni razlozi |",
@@ -69,7 +72,7 @@ def main():
     for _, r in current.head(20).iterrows():
         lines.append(f"| {r['name']} | {r.fiscal_year_end} | {r.available_from} | {r.risk_score} | {r.reasons or '-'} |")
     lines += ["", f"Signali su upisani u dnevnik `signali/dnevnik_signala.jsonl`. Zadnji hash lanca: `{head}`."]
-    path = os.path.join(HERE, "izvjestaji", f"{today}_prvi_izvjestaj.md")
+    path = os.path.join(HERE, "izvjestaji", f"{today}_us_izvjestaj.md")
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     print(path)

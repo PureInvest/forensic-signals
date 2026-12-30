@@ -12,7 +12,8 @@ from datetime import datetime, timezone
 
 # 0.1: 2026-12-21 (SAD) i 2026-12-23 (SAD, UK, FR, NL; od 23.12. uključen signal kašnjenja izvještaja).
 # Povećati broj pri svakoj promjeni pravila ocjenjivanja.
-MODEL_VERSION = "0.2"
+# 0.3: 2026-12-30, dodani signali duga, kamata i likvidnosti.
+MODEL_VERSION = "0.3"
 
 
 def _hash(entry: dict) -> str:

@@ -18,6 +18,9 @@ from metrics import compute  # noqa: E402
 from score import score  # noqa: E402
 import signal_log  # noqa: E402
 
+# Signals go into the permanent log only with --log, so test runs leave it untouched.
+WRITE_LOG = "--log" in sys.argv
+
 THRESHOLD = 40
 REGIONS = {
     "uk": {"source": fca, "label": "Ujedinjeno Kraljevstvo", "version": "0.2",
@@ -64,15 +67,15 @@ def main(region):
     log_path = os.path.join(HERE, "signali", "dnevnik_signala.jsonl")
     cutoff = (pd.Timestamp(today) - pd.DateOffset(months=15)).date().isoformat()
     current = latest[latest.available_from >= cutoff]
-    head = signal_log.append(log_path, [
-        {"market": region.upper(), "ticker": r["lei"], "name": r["name"], "fiscal_year_end": r["fiscal_year_end"],
-         "available_from": r["available_from"], "risk_score": r["risk_score"], "reasons": r["reasons"]}
-        for _, r in current.iterrows()])
+    entries = [{"market": region.upper(), "ticker": r["lei"], "name": r["name"],
+                "fiscal_year_end": r["fiscal_year_end"], "available_from": r["available_from"],
+                "risk_score": r["risk_score"], "reasons": r["reasons"]} for _, r in current.iterrows()]
+    head = signal_log.append(log_path, entries) if WRITE_LOG else signal_log.last_hash(log_path)
     assert signal_log.verify(log_path)
 
     cases = df[df.group == "case"] if "group" in df else df.iloc[0:0]
     ctl = df[df.group == "control"]
-    lines = [f"# Prototip {cfg['version']}: {cfg['label']} ({today})", "", cfg["about"], "",
+    lines = [f"# Prototip {signal_log.MODEL_VERSION}: {cfg['label']} ({today})", "", cfg["about"], "",
              "## Povijesni slučajevi", "",
              "| Kompanija | Događaj | Fiskalna godina | Objavljeno | Ocjena | Razlozi |", "| --- | --- | --- | --- | --- | --- |"]
     for _, r in cases.sort_values(["name", "fiscal_year_end"]).iterrows():
@@ -92,4 +95,5 @@ def main(region):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "uk")
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    main(args[0] if args else "uk")

@@ -113,6 +113,24 @@ def compute(cur: dict, prev: dict) -> dict:
     acq = _div(cur.get("acquisitions"), prev.get("assets"))
     out["acquisition_share"] = acq
     out["big_acquisition"] = bool(acq is not None and acq > 0.10)
+    # Debt service and liquidity: can the company pay interest and roll over its short-term debt?
+    ebit, interest = cur.get("ebit"), cur.get("interest_expense")
+    out["interest_coverage"] = _div(ebit, interest) if interest and interest > 0 else None
+    p_ebit, p_int = prev.get("ebit"), prev.get("interest_expense")
+    out["interest_coverage_prev"] = _div(p_ebit, p_int) if p_int and p_int > 0 else None
+    debt = (cur.get("long_term_debt") or 0) + (cur.get("short_term_debt") or 0)
+    has_debt_data = cur.get("long_term_debt") is not None or cur.get("short_term_debt") is not None
+    cash = cur.get("cash")
+    ebitda = (ebit + (cur.get("depreciation") or 0)) if ebit is not None else None
+    out["net_debt"] = (debt - cash) if has_debt_data and cash is not None else None
+    if out["net_debt"] is not None and ebitda is not None:
+        out["net_debt_to_ebitda"] = _div(out["net_debt"], ebitda) if ebitda > 0 else (99.0 if out["net_debt"] > 0 else None)
+    else:
+        out["net_debt_to_ebitda"] = None
+    std = cur.get("short_term_debt")
+    out["liquidity_gap"] = bool(std and cash is not None and std > cash + max(cfo or 0, 0) and std > 0.05 * (cur.get("assets") or 0))
+    prev_debt = (prev.get("long_term_debt") or 0) + (prev.get("short_term_debt") or 0)
+    out["debt_growth"] = _div(debt - prev_debt, prev_debt) if prev_debt else None
     # Days from fiscal year end to publication of the annual report.
     try:
         from datetime import date
