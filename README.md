@@ -38,6 +38,8 @@ pa `metrics.py` i `score.py` rade jednako za sva tržišta.
     python3 run_region.py fr    # Francuska
     python3 run_region.py nl    # Nizozemska
 
+    python3 analiza_ishoda.py   # SAD: što se dogodilo s tržišnom vrijednošću nakon signala
+
 Bez dodatka pokretanje je probno: izvještaj i CSV se pišu, a dnevnik signala ostaje netaknut.
 Službeno pokretanje, koje dopisuje trenutne signale u dnevnik, ide s `--log`
 (npr. `python3 run.py --log`).
